@@ -1480,8 +1480,7 @@
                 height: auto;
             }
 
-            .source-select,
-            #proxySelect {
+            .source-select {
                 flex: 1;
                 min-height: 44px;
                 font-size: 14px;
@@ -1715,8 +1714,7 @@
                 padding: 10px 12px;
             }
 
-            .source-select,
-            #proxySelect {
+            .source-select {
                 font-size: 13px;
                 padding: 8px;
             }
@@ -1794,25 +1792,10 @@
                 <div class="search-wrapper">
                     <input type="text" class="search-input" placeholder="搜索音乐、歌手、专辑..." id="searchInput">
                     <select class="source-select" id="sourceSelect">
-                        <option value="netease">网易云音乐</option>
-                        <option value="tencent">QQ音乐</option>
-                        <option value="kuwo">酷我音乐</option>
-                        <option value="joox">JOOX</option>
-                        <option value="kugou">酷狗音乐</option>
-                        <option value="migu">咪咕音乐</option>
-                        <option value="deezer">Deezer</option>
-                        <option value="spotify">Spotify</option>
-                        <option value="apple">Apple Music</option>
-                        <option value="ytmusic">YouTube Music</option>
-                        <option value="tidal">TIDAL</option>
-                        <option value="qobuz">Qobuz</option>
-                        <option value="ximalaya">喜马拉雅</option>
-                    </select>
-                    <!-- 代理源选择 -->
-                    <select class="source-select" id="proxySelect"
-                        style="border-left: 1px solid rgba(255, 255, 255, 0.1);" title="选择音乐代理源">
-                        <option value="tunefree">TuneFree (默认)</option>
-                        <option value="gdstudio">GdStudio</option>
+                        <option value="catalog">维基共享资源 · 开放录音</option>
+                        <option value="netease">网易云音乐 · GD音乐台</option>
+                        <option value="joox">JOOX · GD音乐台</option>
+                        <option value="bilibili">哔哩哔哩 · GD音乐台</option>
                     </select>
                     <button class="search-btn" onclick="searchMusic()">
                         <i class="fas fa-search"></i>
@@ -1986,10 +1969,10 @@
                 <div class="quality-download-container">
                     <!-- 音质选择 -->
                     <select class="quality-select" id="qualitySelect">
-                        <option value="128">标准 128K</option>
+                        <option value="128" selected>标准 128K</option>
                         <option value="192">较高 192K</option>
                         <option value="320">高品质 320K</option>
-                        <option value="740" selected>无损 FLAC</option>
+                        <option value="740">无损 FLAC</option>
                         <option value="999">Hi-Res</option>
                     </select>
                     <!-- 下载区域 -->
@@ -1997,10 +1980,7 @@
                         <i class="fas fa-download"></i>
                         <span>下载音乐</span>
                     </button>
-                    <button class="download-btn" onclick="downloadCurrentLyric()" id="downloadLyricBtn" disabled>
-                        <i class="fas fa-file-text"></i>
-                        <span>下载歌词</span>
-                    </button>
+                    <a href="https://music.gdstudio.xyz/" target="_blank" rel="noopener noreferrer">GD音乐台（仅播放）</a>
                 </div>
             </div>
 
@@ -2030,6 +2010,12 @@
         // API基础URL
         // API基础URL
         const API_BASE = '/api/proxy';
+        function musicRequest(types, source, fields) {
+            return fetch(`${API_BASE}?${new URLSearchParams({ types, source, ...fields })}`);
+        }
+        function sourceError(status) {
+            return status === 429 ? '音源请求过多，请稍后再试或切换曲库' : `音源请求失败（HTTP ${status}）`;
+        }
         let currentPlaylist = [];
         let currentIndex = -1;
         let currentLyrics = [];
@@ -2310,13 +2296,11 @@
             `;
 
             try {
-                // 使用多个平台和热门关键词探索
-                const keywords = ['热门', '流行', '新歌榜', '热门榜'];
-                const randomKeyword = keywords[Math.floor(Math.random() * keywords.length)];
-                const sources = ['netease', 'kuwo', 'tencent'];
-                const randomSource = sources[Math.floor(Math.random() * sources.length)];
-
-                const response = await fetch(`${API_BASE}?types=search&source=${randomSource}&name=${encodeURIComponent(randomKeyword)}&count=50`);
+                const source = document.getElementById('sourceSelect').value;
+                const keywords = source === 'catalog' ? ['piano', 'jazz', 'guitar'] : ['热门', '流行', '新歌榜'];
+                const name = keywords[Math.floor(Math.random() * keywords.length)];
+                const response = await musicRequest('search', source, { name, count: 50 });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 const data = await response.json();
 
                 if (data && data.length > 0) {
@@ -2372,7 +2356,6 @@
         async function searchMusic() {
             const keyword = document.getElementById('searchInput').value.trim();
             const source = document.getElementById('sourceSelect').value;
-            const proxyServer = document.getElementById('proxySelect').value;
 
             if (!keyword) {
                 showNotification('请输入搜索关键词', 'warning');
@@ -2396,7 +2379,11 @@
             `;
 
             try {
-                const response = await fetch(`${API_BASE}?types=search&source=${source}&proxy_server=${proxyServer}&name=${encodeURIComponent(keyword)}&count=30`);
+                const response = await musicRequest('search', source, { name: keyword, count: 30 });
+                if (!response.ok) {
+                    resultsContainer.textContent = sourceError(response.status);
+                    return;
+                }
                 const data = await response.json();
 
                 if (data && data.length > 0) {
@@ -2432,14 +2419,14 @@
         }
 
         async function getAlbumCoverUrl(song, size = 300) {
+            if (song.source === 'catalog') return 'favicon.svg';
             const id = song.pic_id || song.id;
             if (!id) {
                 return 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTUiIGhlaWdodD0iNTUiIHZpZXdCb3g9IjAgMCA1NSA1NSIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjU1IiBoZWlnaHQ9IjU1IiBmaWxsPSJyZ2JhKDI1NSwyNTUsMjU1LDAuMSkiIHJ4PSI4Ii8+CjxwYXRoIGQ9Ik0yNy41IDE4TDM1IDI3LjVIMzBWMzdIMjVWMjcuNUgyMEwyNy41IDE4WiIgZmlsbD0icmdiYSgyNTUsMjU1LDI1NSwwLjMpIi8+Cjwvc3ZnPgo=';
             }
 
             try {
-                const proxyServer = document.getElementById('proxySelect').value;
-                const response = await fetch(`${API_BASE}?types=pic&source=${song.source}&proxy_server=${proxyServer}&id=${id}&size=${size}`);
+                const response = await musicRequest('pic', song.source, { id, size });
                 const data = await response.json();
 
                 if (data && data.url) {
@@ -2476,8 +2463,8 @@
                 songItem.innerHTML = `
                     <div class="song-index">${(index + 1).toString().padStart(2, '0')}</div>
                     <div class="song-info">
-                        <div class="song-name">${song.name}</div>
-                        <div class="song-artist">${Array.isArray(song.artist) ? song.artist.join(' / ') : song.artist} · ${song.album}</div>
+                        <div class="song-name"></div>
+                        <div class="song-artist"></div>
                     </div>
                     <div class="song-actions">
                         <button class="action-btn favorite-btn" data-index="${index}" data-container="${containerId}" title="添加到我的喜欢">
@@ -2486,17 +2473,26 @@
                         <button class="action-btn download-btn" data-index="${index}" title="下载音乐">
                             <i class="fas fa-download"></i>
                         </button>
-                        <button class="action-btn lyric-btn" data-index="${index}" title="下载歌词">
-                            <i class="fas fa-file-text"></i>
-                        </button>
                     </div>
                     <div class="song-duration">--:--</div>
                 `;
+                songItem.querySelector('.song-name').textContent = song.name;
+                songItem.querySelector('.song-artist').textContent = `${Array.isArray(song.artist) ? song.artist.join(' / ') : song.artist} · ${song.album}`;
+                if (song.source === 'catalog') {
+                    const credit = document.createElement('a');
+                    credit.href = `https://commons.wikimedia.org/?curid=${encodeURIComponent(song.id)}`;
+                    credit.textContent = song.license || '录音来源';
+                    credit.target = '_blank';
+                    credit.rel = 'noopener noreferrer';
+                    credit.onclick = event => event.stopPropagation();
+                    songItem.querySelector('.song-artist').append(' · ', credit);
+                }
 
                 // 使用事件委托方式添加按钮事件监听器
                 const favoriteBtn = songItem.querySelector('.favorite-btn');
                 const downloadBtn = songItem.querySelector('.download-btn');
-                const lyricBtn = songItem.querySelector('.lyric-btn');
+                downloadBtn.disabled = song.source !== 'catalog';
+                if (downloadBtn.disabled) downloadBtn.title = '该来源仅允许在线播放';
 
                 // 我的喜欢按钮
                 favoriteBtn.onclick = (event) => {
@@ -2507,14 +2503,9 @@
                 // 下载音乐按钮
                 downloadBtn.onclick = (event) => {
                     event.stopPropagation(); // 阻止冒泡，避免触发播放
-                    downloadSongByData(song, playlistForPlayback, index);
+                    downloadSongByData(song);
                 };
 
-                // 下载歌词按钮
-                lyricBtn.onclick = (event) => {
-                    event.stopPropagation(); // 阻止冒泡，避免触发播放
-                    downloadLyricByData(song, playlistForPlayback, index);
-                };
 
                 resultsContainer.appendChild(songItem);
             }
@@ -2544,6 +2535,7 @@
                 }
             }
 
+            document.getElementById('downloadSongBtn').disabled = true;
             await updateCurrentSongInfo(song);
             updateActiveItem();
 
@@ -2551,9 +2543,12 @@
                 showNotification('正在加载音乐...', 'info');
 
                 const quality = document.getElementById('qualitySelect').value;
-                const proxyServer = document.getElementById('proxySelect').value;
-                const urlResponse = await fetch(`${API_BASE}?types=url&source=${song.source}&proxy_server=${proxyServer}&id=${song.id}&br=${quality}`);
+                const urlResponse = await musicRequest('url', song.source, { id: song.id, br: quality });
                 const urlData = await urlResponse.json();
+                if (!urlResponse.ok) {
+                    showNotification(sourceError(urlResponse.status), 'error');
+                    return;
+                }
 
                 if (urlData && urlData.url) {
                     // 使用音频代理
@@ -2562,8 +2557,7 @@
 
                     loadLyrics(song);
 
-                    document.getElementById('downloadSongBtn').disabled = false;
-                    document.getElementById('downloadLyricBtn').disabled = false;
+                    document.getElementById('downloadSongBtn').disabled = !urlData.downloadUrl;
 
                     const playPromise = audioPlayer.play();
                     if (playPromise !== undefined) {
@@ -2575,17 +2569,10 @@
                             // 更新 Media Session
                             updateMediaSession(song);
 
-                            showNotification(`开始播放 (${getQualityText(urlData.br || quality)})`, 'success');
+                            showNotification(urlData.br ? `开始播放 (${getQualityText(urlData.br)})` : '开始播放', 'success');
                         }).catch(error => {
                             console.error('播放失败:', error);
-                            // 如果代理失败，尝试直接访问
-                            console.log('尝试直接访问音频URL...');
-                            audioPlayer.src = urlData.url;
-                            audioPlayer.load();
-                            audioPlayer.play().catch(directError => {
-                                console.error('直接访问也失败:', directError);
-                                showNotification('播放失败，请尝试其他歌曲', 'error');
-                            });
+                            showNotification('媒体无法播放，请尝试其他录音或音质', 'error');
                         });
                     }
                 } else {
@@ -2619,120 +2606,27 @@
                 return;
             }
 
-            const song = currentPlaylist[currentIndex];
-            await downloadSong(currentIndex);
-        }
-
-        async function downloadCurrentLyric() {
-            if (currentIndex === -1) {
-                showNotification('请先选择要下载歌词的歌曲', 'warning');
-                return;
-            }
-
-            await downloadLyric(currentIndex);
-        }
-
-        async function downloadSong(index) {
-            const song = currentPlaylist[index];
-            const quality = document.getElementById('qualitySelect').value;
-
-            try {
-                showNotification('正在获取下载链接...', 'info');
-
-                const proxyServer = document.getElementById('proxySelect').value;
-                const response = await fetch(`${API_BASE}?types=url&source=${song.source}&proxy_server=${proxyServer}&id=${song.id}&br=${quality}`);
-                const data = await response.json();
-
-                if (data && data.url) {
-                    const link = document.createElement('a');
-                    link.href = data.url;
-                    link.download = `${song.name} - ${Array.isArray(song.artist) ? song.artist.join(', ') : song.artist}.mp3`;
-                    link.target = '_blank';
-
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-
-                    showNotification('开始下载音乐文件', 'success');
-                } else {
-                    showNotification('无法获取下载链接', 'error');
-                }
-            } catch (error) {
-                console.error('下载失败:', error);
-                // 修复：添加更详细的错误处理，区分网络错误和文件访问限制
-                if (window.location.protocol === 'file:') {
-                    showNotification('由于浏览器安全限制，无法通过文件方式访问API。请使用本地服务器方式打开页面（如 http://localhost:8000 ）', 'error');
-                } else {
-                    showNotification('下载失败，请稍后重试', 'error');
-                }
-            }
-        }
-
-        async function downloadLyric(index) {
-            const song = currentPlaylist[index];
-
-            try {
-                showNotification('正在获取歌词...', 'info');
-
-                const proxyServer = document.getElementById('proxySelect').value;
-                const response = await fetch(`${API_BASE}?types=lyric&source=${song.source}&proxy_server=${proxyServer}&id=${song.lyric_id || song.id}`);
-                const data = await response.json();
-
-                if (data && data.lyric) {
-                    let lyricContent = `歌曲：${song.name}\n`;
-                    lyricContent += `歌手：${Array.isArray(song.artist) ? song.artist.join(', ') : song.artist}\n`;
-                    lyricContent += `专辑：${song.album}\n`;
-                    lyricContent += `来源：${song.source}\n\n`;
-                    lyricContent += data.lyric;
-
-                    if (data.tlyric) {
-                        lyricContent += '=== 翻译歌词 ===';
-                        lyricContent += data.tlyric;
-                    }
-
-                    const blob = new Blob([lyricContent], { type: 'text/plain;charset=utf-8' });
-                    const url = URL.createObjectURL(blob);
-
-                    const link = document.createElement('a');
-                    link.href = url;
-                    link.download = `${song.name} - ${Array.isArray(song.artist) ? song.artist.join(', ') : song.artist}.lrc`;
-
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-
-                    URL.revokeObjectURL(url);
-                    showNotification('歌词下载完成', 'success');
-                } else {
-                    showNotification('该歌曲暂无歌词', 'warning');
-                }
-            } catch (error) {
-                console.error('下载歌词失败:', error);
-                // 修复：添加更详细的错误处理，区分网络错误和文件访问限制
-                if (window.location.protocol === 'file:') {
-                    showNotification('由于浏览器安全限制，无法通过文件方式访问API。请使用本地服务器方式打开页面（如 http://localhost:8000 ）', 'error');
-                } else {
-                    showNotification('下载歌词失败，请稍后重试', 'error');
-                }
-            }
+            await downloadSongByData(currentPlaylist[currentIndex]);
         }
 
         // 根据歌曲对象下载音乐（不依赖currentPlaylist）
-        async function downloadSongByData(song, playlist, index) {
+        async function downloadSongByData(song) {
             const quality = document.getElementById('qualitySelect').value;
 
             try {
                 showNotification('正在获取下载链接...', 'info');
 
-                const proxyServer = document.getElementById('proxySelect').value;
-                const response = await fetch(`${API_BASE}?types=url&source=${song.source}&proxy_server=${proxyServer}&id=${song.id}&br=${quality}`);
+                const response = await musicRequest('url', song.source, { id: song.id, br: quality });
                 const data = await response.json();
+                if (!response.ok) {
+                    showNotification(sourceError(response.status), 'error');
+                    return;
+                }
 
-                if (data && data.url) {
+                if (data.downloadUrl) {
                     const link = document.createElement('a');
-                    link.href = data.url;
-                    link.download = `${song.name} - ${Array.isArray(song.artist) ? song.artist.join(', ') : song.artist}.mp3`;
-                    link.target = '_blank';
+                    link.href = data.downloadUrl;
+                    link.download = `${song.name} - ${Array.isArray(song.artist) ? song.artist.join(', ') : song.artist}${data.ext ? '.' + data.ext : ''}`;
 
                     document.body.appendChild(link);
                     link.click();
@@ -2740,7 +2634,7 @@
 
                     showNotification('开始下载音乐文件', 'success');
                 } else {
-                    showNotification('无法获取下载链接', 'error');
+                    showNotification('该音源未提供可用的下载链接', 'error');
                 }
             } catch (error) {
                 console.error('下载失败:', error);
@@ -2748,53 +2642,6 @@
                     showNotification('由于浏览器安全限制，无法通过文件方式访问API。请使用本地服务器方式打开页面（如 http://localhost:8000 ）', 'error');
                 } else {
                     showNotification('下载失败，请稍后重试', 'error');
-                }
-            }
-        }
-
-        // 根据歌曲对象下载歌词（不依赖currentPlaylist）
-        async function downloadLyricByData(song, playlist, index) {
-            try {
-                showNotification('正在获取歌词...', 'info');
-
-                const proxyServer = document.getElementById('proxySelect').value;
-                const response = await fetch(`${API_BASE}?types=lyric&source=${song.source}&proxy_server=${proxyServer}&id=${song.lyric_id || song.id}`);
-                const data = await response.json();
-
-                if (data && data.lyric) {
-                    let lyricContent = `歌曲：${song.name}\n`;
-                    lyricContent += `歌手：${Array.isArray(song.artist) ? song.artist.join(', ') : song.artist}\n`;
-                    lyricContent += `专辑：${song.album}\n`;
-                    lyricContent += `来源：${song.source}\n\n`;
-                    lyricContent += data.lyric;
-
-                    if (data.tlyric) {
-                        lyricContent += '\n\n=== 翻译歌词 ===\n\n';
-                        lyricContent += data.tlyric;
-                    }
-
-                    const blob = new Blob([lyricContent], { type: 'text/plain;charset=utf-8' });
-                    const url = URL.createObjectURL(blob);
-
-                    const link = document.createElement('a');
-                    link.href = url;
-                    link.download = `${song.name} - ${Array.isArray(song.artist) ? song.artist.join(', ') : song.artist}.lrc`;
-
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-
-                    URL.revokeObjectURL(url);
-                    showNotification('歌词下载完成', 'success');
-                } else {
-                    showNotification('该歌曲暂无歌词', 'warning');
-                }
-            } catch (error) {
-                console.error('下载歌词失败:', error);
-                if (window.location.protocol === 'file:') {
-                    showNotification('由于浏览器安全限制，无法通过文件方式访问API。请使用本地服务器方式打开页面（如 http://localhost:8000 ）', 'error');
-                } else {
-                    showNotification('下载歌词失败，请稍后重试', 'error');
                 }
             }
         }
@@ -2806,9 +2653,9 @@
                 return;
             }
 
-            const songs = currentParsedPlaylistData.songs;
-            if (!songs || songs.length === 0) {
-                showNotification('歌单为空', 'warning');
+            const songs = currentParsedPlaylistData.songs.filter(song => song.source === 'catalog');
+            if (!songs.length) {
+                showNotification('此歌单没有可下载的开放录音', 'warning');
                 return;
             }
 
@@ -2898,17 +2745,17 @@
                     document.getElementById('downloadStatus').textContent = `正在下载: ${song.name}`;
 
                     try {
-                        const proxyServer = document.getElementById('proxySelect').value;
-                        const response = await fetch(`${API_BASE}?types=url&source=${song.source}&proxy_server=${proxyServer}&id=${song.id}&br=${quality}`);
+                        const response = await musicRequest('url', song.source, { id: song.id, br: quality });
                         const data = await response.json();
 
-                        if (data && data.url) {
+                        if (data.downloadUrl) {
                             // 下载歌曲文件
-                            const songResponse = await fetch(data.url);
+                            const songResponse = await fetch(data.downloadUrl);
+                            if (!songResponse.ok) throw new Error(`HTTP ${songResponse.status}`);
                             const songBlob = await songResponse.blob();
 
                             // 添加到ZIP文件
-                            const filename = `${song.name} - ${Array.isArray(song.artist) ? song.artist.join(', ') : song.artist}.mp3`;
+                            const filename = `${song.name} - ${Array.isArray(song.artist) ? song.artist.join(', ') : song.artist}${data.ext ? '.' + data.ext : ''}`;
                             zip.file(filename, songBlob);
 
                             // 添加到下载列表用于统计
@@ -3083,8 +2930,7 @@
 
         async function loadLyrics(song) {
             try {
-                const proxyServer = document.getElementById('proxySelect').value;
-                const response = await fetch(`${API_BASE}?types=lyric&source=${song.source}&proxy_server=${proxyServer}&id=${song.lyric_id || song.id}`);
+                const response = await musicRequest('lyric', song.source, { id: song.lyric_id || song.id });
                 const data = await response.json();
 
                 if (data && data.lyric) {
@@ -3186,8 +3032,7 @@
         async function updateMediaSession(song) {
             if ('mediaSession' in navigator) {
                 try {
-                    // 获取封面图
-                    const artwork = await getAlbumCoverUrl(song, 512);
+                    const artwork = currentCover.src;
 
                     navigator.mediaSession.metadata = new MediaMetadata({
                         title: song.name,
@@ -3634,8 +3479,7 @@
             `;
 
             try {
-                const proxyServer = document.getElementById('proxySelect').value;
-                const response = await fetch(`${API_BASE}?types=playlist&id=${playlistId}&source=netease&proxy_server=${proxyServer}`);
+                const response = await musicRequest('playlist', 'netease', { id: playlistId });
                 const data = await response.json();
 
                 let songs = [];
@@ -3899,8 +3743,7 @@
             `;
 
             try {
-                const proxyServer = document.getElementById('proxySelect').value;
-                const response = await fetch(`${API_BASE}?types=playlist&id=${playlistId}&source=netease&proxy_server=${proxyServer}`);
+                const response = await musicRequest('playlist', 'netease', { id: playlistId });
                 const data = await response.json();
 
                 let songs = [];

@@ -1,10 +1,10 @@
 # 云音乐播放器 - Cloudflare Pages 部署版本
 
 这是一个基于 HTML、CSS 和 JavaScript 的在线音乐播放器，可以轻松部署到 Cloudflare Pages 上。
-音乐源来自……（自行查看，严禁商业以及非法用途）
+默认搜索维基共享资源中的公有领域或 CC0 录音，可用 `piano`、`Beethoven` 等关键词检索、播放并下载原文件。华语流行歌曲可切换至「网易云音乐 · GD音乐台」。两个曲库内容不同。
 ## 功能特性
 
-- 搜索多个音乐平台的歌曲（网易云音乐、QQ音乐、酷我音乐等）
+- 搜索开放录音，以及 GD音乐台当前支持的网易云音乐、JOOX 和哔哩哔哩
 - 播放音乐和显示歌词
 - 创建和管理播放列表
 - 响应式设计，支持移动端
@@ -22,44 +22,18 @@
 5. 选择你的 Git 仓库
 6. 配置以下设置：
    - **Project name**: music-player
-   - **Production branch**: cf-pages (或你的主分支名称)
-   - **Build command**: (留空，因为这是静态网站)
+   - **Production branch**: main
+   - **Build command**: 留空
    - **Build output directory**: / (根目录)
 7. 点击 "Save and Deploy"
 
 ### 方法二：直接上传部署
 
-1. 访问 [Cloudflare Dashboard](https://dash.cloudflare.com/)
-2. 选择 "Pages" 服务
-3. 点击 "Create a project" 然后选择 "Upload assets"
-4. 将 [index.html](index.html) 文件拖放到上传区域
-5. 点击 "Deploy site"
+在仓库根目录执行 `npx wrangler pages deploy . --branch main`。不要只拖入 HTML：搜索和音频路由依赖 Pages Functions。
 
 ## 本地开发
 
-要本地运行此项目，可以使用任何静态文件服务器：
-
-### 使用 Python
-
-```bash
-# Python 3
-python -m http.server 8000
-
-# Python 2
-python -m SimpleHTTPServer 8000
-```
-
-### 使用 Node.js
-
-```bash
-# 安装 serve（如果尚未安装）
-npm install -g serve
-
-# 运行服务器
-serve -s .
-```
-
-然后在浏览器中访问 http://localhost:8000
+在仓库根目录执行 `npx wrangler pages dev .`，打开终端打印的地址。普通静态服务器只能预览页面，不会运行 `/api/proxy`。
 
 ## 技术栈
 
@@ -71,7 +45,7 @@ serve -s .
 
 ## API 说明
 
-本播放器使用第三方音乐 API 服务，所有音乐资源均来自合法渠道。
+浏览器通过同源 `/api/proxy` 搜索和解析媒体地址。维基共享资源的音频由 Pages 流式转发，支持分段播放和下载。[GD音乐台](https://music.gdstudio.xyz/) 的音频由浏览器直接向媒体 CDN 请求；按其[接口说明](https://music-api.gdstudio.xyz/api.php)仅供学习播放，不提供下载。上游限流、地区限制或撤回录音时，能搜索不代表能播放。
 
 ## 浏览器兼容性
 
