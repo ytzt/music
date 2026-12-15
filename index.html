@@ -1828,7 +1828,12 @@
             </div>
 
             <section id="radioTab" class="tab-content" aria-label="音乐电台">
-                <h2>国内音乐电台</h2>
+                <h2>音乐电台</h2>
+                <label for="radioRegion">频道目录</label>
+                <select id="radioRegion">
+                    <option value="domestic">国内音乐电台</option>
+                    <option value="global">全球音乐电台 · 欧美精选</option>
+                </select>
                 <label for="station">选择直播频道</label>
                 <select id="station"></select>
                 <script src="radio-stations.js"></script>
@@ -2308,6 +2313,18 @@
         }
         radioToggle.onclick = () => radio.hasAttribute('src') ? stopRadio() : startRadio();
         station.onchange = () => { if (radio.hasAttribute('src')) startRadio(); };
+        const radioRegion = document.getElementById('radioRegion');
+        function updateStationList() {
+            station.replaceChildren();
+            for (const [name, stream] of radioStations[radioRegion.value]) {
+                station.add(new Option(name, stream, false, name === '怀集音乐之声'));
+            }
+        }
+        radioRegion.onchange = () => {
+            updateStationList();
+            if (radio.hasAttribute('src')) startRadio();
+        };
+        updateStationList();
         radio.onplaying = () => { radioStatus.textContent = '正在直播：' + station.selectedOptions[0].text; };
         radio.onerror = () => stopRadio('直播连接失败，请切换频道或重试。');
         radio.onended = () => stopRadio('直播已结束，可重新连接。');

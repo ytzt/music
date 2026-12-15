@@ -1,5 +1,6 @@
 // Radio Browser CN directory. Keep one HTTPS stream per station.
-for (const [name, stream] of [
+const radioStations = {
+    domestic: [
     ["50首经典古典音乐","https://lhttp-hw.qtfm.cn/live/5022308/64k.mp3"],
     ["891 线上音乐台","https://live.fm891.net/192k.aac"],
     ["安徽音乐广播","https://lhttp.qtfm.cn/live/1947/64k.mp3"],
@@ -95,6 +96,13 @@ for (const [name, stream] of [
     ["CNR-3 音乐之声","https://ngcdn001.cnr.cn/live/yyzs/index.m3u8"],
     ["FM89.8烟台汽车音乐广播","https://lhttp.qingting.fm/live/5022382/64k.mp3"],
     ["MY FM全国音乐频道·广州","https://lhttp.qingting.fm/live/20194/64k.mp3"],
-]) {
-    document.getElementById('station').add(new Option(name, stream, false, name === '怀集音乐之声'));
-}
+    ],
+    global: [
+        ["Radio Paradise · 欧美摇滚与流行","https://stream.radioparadise.com/mp3-128"],
+        ["Radio Paradise Rock Mix · 欧美摇滚","https://stream.radioparadise.com/rock-128"],
+        ["Capital · 英国热门流行","https://media-ice.musicradio.com/CapitalMP3"],
+        ["Heart UK · 欧美流行金曲","https://media-ice.musicradio.com/HeartUKMP3"],
+        ["Capital Dance · 英国流行舞曲","https://media-ice.musicradio.com/CapitalDanceMP3"],
+        ["ANTENNE BAYERN Top 40 · 德国流行榜","https://stream.antenne.de/top-40"],
+    ],
+};
