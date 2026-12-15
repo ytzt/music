@@ -208,6 +208,7 @@
         /* 标签页样式 */
         .tabs {
             display: flex;
+            flex-wrap: wrap;
             border-bottom: 1px solid rgba(255, 255, 255, 0.1);
             margin-bottom: 20px;
         }
@@ -242,6 +243,10 @@
         .tab-content.active {
             display: flex;
         }
+
+        #radioTab { gap: 14px; align-items: flex-start; }
+        #radioTab select, #radioTab button { font: inherit; padding: 8px 12px; }
+        #radioTab a { color: #ffaaaa; }
 
         /* 探索雷达按钮样式 */
         .explore-radar-btn {
@@ -1819,7 +1824,23 @@
                 <button class="tab-btn" onclick="switchTab('parse')">
                     <i class="fas fa-cloud-download-alt"></i> 解析网易云歌单
                 </button>
+                <button class="tab-btn" onclick="switchTab('radio')">音乐电台</button>
             </div>
+
+            <section id="radioTab" class="tab-content" aria-label="音乐电台">
+                <h2>国内音乐电台</h2>
+                <label for="station">选择直播频道</label>
+                <select id="station">
+                    <option value="https://lhttp.qingting.fm/live/4804/64k.mp3">怀集音乐之声</option>
+                    <option value="https://lhttp.qingting.fm/live/4915/64k.mp3">清晨音乐台</option>
+                    <option value="https://lhttp.qtfm.cn/live/20500149/64k.mp3">两广之声音乐台</option>
+                    <option value="https://live.fm891.net/192k.aac">891 线上音乐台</option>
+                </select>
+                <button type="button" id="radioToggle">收听直播</button>
+                <p id="radioStatus" role="status">直播由电台提供，不能点歌或快进。</p>
+                <a href="https://www.radio-browser.info/" target="_blank" rel="noopener noreferrer">电台目录：Radio Browser</a>
+                <audio id="radioPlayer" preload="none"></audio>
+            </section>
 
             <!-- 搜索结果标签页 -->
             <div id="searchTab" class="tab-content">
@@ -2265,6 +2286,37 @@
         }
 
         const audioPlayer = document.getElementById('audioPlayer');
+        const radio = document.getElementById('radioPlayer');
+        const station = document.getElementById('station');
+        const radioToggle = document.getElementById('radioToggle');
+        const radioStatus = document.getElementById('radioStatus');
+
+        function stopRadio(message = '已停止收听') {
+            if (!radio.hasAttribute('src')) return;
+            radio.pause();
+            radio.removeAttribute('src');
+            radio.load();
+            radioToggle.textContent = '收听直播';
+            radioStatus.textContent = message;
+        }
+
+        function startRadio() {
+            audioPlayer.pause();
+            radio.volume = audioPlayer.volume;
+            radio.src = station.value;
+            radioToggle.textContent = '停止收听';
+            radioStatus.textContent = '正在连接：' + station.selectedOptions[0].text;
+            radio.play().catch(error => {
+                if (error.name !== 'AbortError') stopRadio('直播连接失败，请切换频道或重试。');
+            });
+        }
+        radioToggle.onclick = () => radio.hasAttribute('src') ? stopRadio() : startRadio();
+        station.onchange = () => { if (radio.hasAttribute('src')) startRadio(); };
+        radio.onplaying = () => { radioStatus.textContent = '正在直播：' + station.selectedOptions[0].text; };
+        radio.onerror = () => stopRadio('直播连接失败，请切换频道或重试。');
+        radio.onended = () => stopRadio('直播已结束，可重新连接。');
+        audioPlayer.addEventListener('play', () => stopRadio());
+        audioPlayer.addEventListener('volumechange', () => { radio.volume = audioPlayer.volume; });
         const playBtn = document.getElementById('playBtn');
         const progressFill = document.getElementById('progressFill');
         const currentTimeSpan = document.getElementById('currentTime');
@@ -3380,6 +3432,7 @@
         });
 
         document.addEventListener('keydown', (e) => {
+            if (document.getElementById('radioTab').contains(e.target)) return;
             if (e.code === 'Space' && e.target.tagName !== 'INPUT') {
                 e.preventDefault();
                 togglePlay();
